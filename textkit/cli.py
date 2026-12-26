@@ -64,10 +64,8 @@ def _render(stats: dict, fmt: str) -> str:
         writer.writerows(metrics)
         writer.writerows([f"top:{word}", count] for word, count in stats["top"])
         return buf.getvalue().rstrip("\n")
-    # Old fields keep their order; sentences/reading_time_s are appended after top.
-    out = [f"{k}: {stats[k]}" for k in ("chars", "words", "lines")] + ["top:"]
+    out = [f"{k}: {v}" for k, v in metrics] + ["top:"]
     out += [f"  {word} {count}" for word, count in stats["top"]]
-    out += [f"{k}: {stats[k]}" for k in ("sentences", "reading_time_s")]
     return "\n".join(out)
 
 
@@ -92,9 +90,9 @@ def main(argv: list[str] | None = None) -> int:
         "chars": count_chars(text),
         "words": count_words(text),
         "lines": count_lines(text),
-        "top": top_words(text, n=args.top, stopwords=stopwords),
         "sentences": count_sentences(text),
         "reading_time_s": reading_time(text),
+        "top": top_words(text, n=args.top, stopwords=stopwords),
     }
     print(_render(stats, args.format))
     return 0

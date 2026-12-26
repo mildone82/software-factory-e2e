@@ -23,7 +23,7 @@ def test_json_keys():
     r = run("-", "--format", "json")
     assert r.returncode == 0
     data = json.loads(r.stdout)
-    assert list(data) == ["chars", "words", "lines", "top", "sentences", "reading_time_s"]
+    assert list(data) == [*METRICS, "top"]
     assert data == {
         "chars": 26,
         "words": 6,
@@ -56,7 +56,7 @@ def test_text_shows_all_fields():
     r = run("-", "--format", "text", "--top", "1")
     assert r.returncode == 0
     assert r.stdout.decode("utf-8") == (
-        "chars: 26\nwords: 6\nlines: 1\ntop:\n  the 2\nsentences: 2\nreading_time_s: 2\n"
+        "chars: 26\nwords: 6\nlines: 1\nsentences: 2\nreading_time_s: 2\ntop:\n  the 2\n"
     )
     assert run("-", "--top", "1").stdout == r.stdout
 
