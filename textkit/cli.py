@@ -1,13 +1,18 @@
-"""Command-line interface: ``python -m textkit FILE [--top N] [--json]``."""
+"""Command-line interface.
+
+``python -m textkit FILE [--top N] [--stopwords FILE] [--format {text,json,csv}] [--json]``
+"""
 
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import sys
 
-from textkit.freq import top_words
-from textkit.stats import count_chars, count_lines, count_words
+from textkit.freq import load_stopwords, top_words
+from textkit.stats import count_chars, count_lines, count_sentences, count_words, reading_time
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -18,7 +23,24 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--top", type=int, default=10, metavar="N", help="number of top words (default 10)"
     )
-    parser.add_argument("--json", action="store_true", help="print a single-line JSON object")
+    parser.add_argument(
+        "--stopwords",
+        metavar="FILE",
+        help="file with one stopword per line to exclude from top words",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("text", "json", "csv"),
+        default="text",
+        help="output format (default text)",
+    )
+    parser.add_argument(
+        "--json",
+        dest="format",
+        action="store_const",
+        const="json",
+        help="alias for --format json",
+    )
     return parser
 
 
@@ -29,6 +51,24 @@ def _read(path: str) -> str:
         return fh.read()
 
 
+def _render(stats: dict, fmt: str) -> str:
+    metrics = [(k, v) for k, v in stats.items() if k != "top"]
+    if fmt == "json":
+        return json.dumps(
+            {**stats, "top": [list(t) for t in stats["top"]]}, ensure_ascii=False
+        )
+    if fmt == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(["metric", "value"])
+        writer.writerows(metrics)
+        writer.writerows([f"top:{word}", count] for word, count in stats["top"])
+        return buf.getvalue().rstrip("\n")
+    out = [f"{k}: {v}" for k, v in metrics] + ["top:"]
+    out += [f"  {word} {count}" for word, count in stats["top"]]
+    return "\n".join(out)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI.
 
@@ -36,26 +76,23 @@ def main(argv: list[str] | None = None) -> int:
         argv: Arguments without the program name; defaults to ``sys.argv[1:]``.
 
     Returns:
-        0 on success, 2 when the input cannot be read.
+        0 on success, 2 when the input or stopwords file cannot be read.
     """
     args = _build_parser().parse_args(argv)
     try:
         text = _read(args.file)
+        stopwords = load_stopwords(args.stopwords) if args.stopwords else None
     except (OSError, UnicodeDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
-    chars, words, lines = count_chars(text), count_words(text), count_lines(text)
-    top = top_words(text, n=args.top)
-    if args.json:
-        print(
-            json.dumps(
-                {"chars": chars, "words": words, "lines": lines, "top": [list(t) for t in top]},
-                ensure_ascii=False,
-            )
-        )
-    else:
-        out = [f"chars: {chars}", f"words: {words}", f"lines: {lines}", "top:"]
-        out += [f"  {word} {count}" for word, count in top]
-        print("\n".join(out))
+    stats = {
+        "chars": count_chars(text),
+        "words": count_words(text),
+        "lines": count_lines(text),
+        "sentences": count_sentences(text),
+        "reading_time_s": reading_time(text),
+        "top": top_words(text, n=args.top, stopwords=stopwords),
+    }
+    print(_render(stats, args.format))
     return 0

@@ -22,7 +22,9 @@ def test_default_output_exact_format(tmp_path):
     f.write_text("a b a\n", encoding="utf-8")
     r = run(str(f))
     assert r.returncode == 0
-    assert r.stdout.decode("utf-8") == "chars: 6\nwords: 3\nlines: 1\ntop:\n  a 2\n  b 1\n"
+    assert r.stdout.decode("utf-8") == (
+        "chars: 6\nwords: 3\nlines: 1\nsentences: 1\nreading_time_s: 1\ntop:\n  a 2\n  b 1\n"
+    )
     assert r.stderr == b""
 
 
@@ -31,8 +33,11 @@ def test_json_from_stdin():
     assert r.returncode == 0
     out = r.stdout.decode("utf-8")
     assert out.count("\n") == 1
-    assert json.loads(out) == {"chars": 6, "words": 3, "lines": 1, "top": [["a", 2], ["b", 1]]}
-    assert list(json.loads(out)) == ["chars", "words", "lines", "top"]
+    assert json.loads(out) == {
+        "chars": 6, "words": 3, "lines": 1, "sentences": 1, "reading_time_s": 1,
+        "top": [["a", 2], ["b", 1]],
+    }
+    assert list(json.loads(out)) == ["chars", "words", "lines", "sentences", "reading_time_s", "top"]
 
 
 def test_top_limits_entries():
@@ -50,7 +55,7 @@ def test_top_default_is_ten():
 def test_stdin_default_output():
     r = run("-", "--top", "1", stdin="Hello, hello world")
     assert r.returncode == 0
-    assert r.stdout.decode("utf-8") == "chars: 18\nwords: 3\nlines: 1\ntop:\n  hello 2\n"
+    assert r.stdout.decode("utf-8") == "chars: 18\nwords: 3\nlines: 1\nsentences: 1\nreading_time_s: 1\ntop:\n  hello 2\n"
 
 
 def test_utf8_file(tmp_path):
@@ -72,7 +77,9 @@ def test_main_returns_codes(tmp_path, capsys):
     f = tmp_path / "in.txt"
     f.write_text("x\n", encoding="utf-8")
     assert main([str(f), "--json"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"chars": 2, "words": 1, "lines": 1, "top": [["x", 1]]}
+    assert json.loads(capsys.readouterr().out) == {
+        "chars": 2, "words": 1, "lines": 1, "sentences": 1, "reading_time_s": 1, "top": [["x", 1]],
+    }
     assert main([str(tmp_path / "missing")]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
