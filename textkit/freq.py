@@ -44,3 +44,28 @@ def top_words(
             continue
         counts[word] += 1
     return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:n]
+
+
+def load_stopwords(path: str) -> set[str]:
+    """Load stopwords from a file with one word per line.
+
+    Blank lines and lines whose stripped text starts with ``#`` are
+    ignored; remaining lines are stripped and lowercased.
+
+    Args:
+        path: Path to the stopwords file.
+
+    Returns:
+        The set of lowercase stopwords.
+
+    Raises:
+        FileNotFoundError: If ``path`` does not exist.
+    """
+    words: set[str] = set()
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            word = line.strip()
+            if not word or word.startswith("#"):
+                continue
+            words.add(word.lower())
+    return words
